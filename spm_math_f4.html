@@ -835,13 +835,13 @@ let DB={students:{},current:null}, me=null;
 
 function load(){ try{DB=JSON.parse(localStorage.getItem(KEY))||DB;}catch(e){} }
 function save(){ localStorage.setItem(KEY,JSON.stringify(DB)); }
-function syncScore(rec){ if(!SYNC_URL) return; try{ fetch(SYNC_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({sheet:"Math"},rec))}); }catch(e){} }
+function syncScore(rec){ if(!SYNC_URL) return; try{ fetch(SYNC_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({sheet:"SPM_MT_F4"},rec))}); }catch(e){} }
 function loadRemote(cb){ if(!SYNC_URL){ cb(null); return; }
   const s=document.createElement('script'); let done=false;
   window.__ewR=function(rows){ if(done)return; done=true; try{cb(rows);}finally{ delete window.__ewR; s.remove(); } };
   s.onerror=function(){ if(done)return; done=true; cb(null); s.remove(); };
   setTimeout(()=>{ if(!done){done=true; cb(null); try{s.remove();}catch(e){}} }, 8000);
-  s.src=SYNC_URL+'?callback=__ewR&sheet=Math&t='+Date.now(); document.body.appendChild(s); }
+  s.src=SYNC_URL+'?callback=__ewR&sheet=SPM_MT_F4&t='+Date.now(); document.body.appendChild(s); }
 function today(){ const d=new Date(); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); }
 function blank(){ return {xp:0,gems:0,streak:0,lastDay:0,badges:[],prog:{},plots:{},history:[],sid:'',phone:''}; }
 function wk(u,i){ return u+":"+i; }
