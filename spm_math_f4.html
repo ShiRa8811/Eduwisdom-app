@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>EduWisdom · SPM Matematik T4 (全 10 章)</title>
 <style>
   :root{
@@ -811,7 +812,7 @@ const UNITS = [{id:101,ch:1,title:"认识二次函数",cn:"Understanding Quadrat
 
 /* ============ ENGINE ============ */
 const KEY="ew_math_all", DAY=86400000, BOX_DAYS=[0,1,2,4,8,16], PASS=90, MASTER_BOX=3;
-const ACCESS_CODE="EW2026";  /* ← 改成你要的班级密码。学生首次登录必须输对这个 code 才能进；同一部手机记住后不必再输。 */
+const ACCESS_CODE="EW2027";  /* ← 改成你要的班级密码。学生首次登录必须输对这个 code 才能进；同一部手机记住后不必再输。 */
 /* ===== 语言：华文固定常显，顶部 switch 切 BM(国语) / BI(英文)。改默认语言把 'bm' 改成 'bi' ===== */
 let LANG = localStorage.getItem('ew_lang') || 'bm';
 let curOpenUnit = null;
@@ -878,10 +879,10 @@ function renderRoster(){ const names=Object.keys(DB.students); const r=document.
 function loginAs(e){ const n=decodeURIComponent(e); document.getElementById('nameInput').value=n;
   const s=DB.students[n]; if(s){ document.getElementById('idInput').value=s.sid||''; document.getElementById('phoneInput').value=s.phone||''; } login(); }
 function login(){ const n=document.getElementById('nameInput').value.trim(); if(!n){alert("请输入名字 Name");return;}
-  if(localStorage.getItem('ew_unlock')!=='1'){
+  if(localStorage.getItem('ew_unlock')!==ACCESS_CODE){
     const code=(document.getElementById('codeInput').value||'').trim();
     if(code!==ACCESS_CODE){ alert("🔑 班级密码不对，请向老师索取\nWrong access code — ask your teacher."); return; }
-    localStorage.setItem('ew_unlock','1');
+    localStorage.setItem('ew_unlock',ACCESS_CODE);
   }
   if(!DB.students[n])DB.students[n]=blank(); const s=DB.students[n];
   const sid=document.getElementById('idInput').value.trim(); const ph=document.getElementById('phoneInput').value.trim();
