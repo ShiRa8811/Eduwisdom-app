@@ -249,6 +249,20 @@
   .pw-title{font-weight:900;font-size:1.15rem;margin-top:4px;} .pw-sub{color:var(--muted);font-weight:700;font-size:.82rem;margin:4px 0 14px;}
   .pw-err{color:var(--coral);font-weight:800;font-size:.82rem;min-height:18px;margin-top:8px;}
   .pw-row{display:flex;gap:10px;margin-top:14px;} .pw-row .btn{flex:1;}
+
+.ewstats{margin:10px 0 16px}
+.ewgrid{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.ewcard{flex:1;min-width:280px;border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:8px 10px;background:rgba(128,128,128,.06)}
+.ewh{font-weight:700;margin-bottom:5px;font-size:14px;opacity:.92}
+table.ewt{width:100%;font-size:13px}
+table.ewt td{padding:3px 6px;border-bottom:1px solid rgba(128,128,128,.15)}
+tr.ewdim td{opacity:.45}
+.ewbar{display:inline-block;width:62px;height:7px;border-radius:4px;background:rgba(128,128,128,.22);overflow:hidden;vertical-align:middle}
+.ewbar i{display:block;height:100%}
+.ewthin{font-size:11px;opacity:.7;border:1px solid rgba(128,128,128,.45);border-radius:4px;padding:0 4px;margin-left:4px}
+.ewchip{display:inline-block;margin:3px 5px 3px 0;padding:3px 9px;border-radius:999px;background:rgba(128,128,128,.14);font-size:13px}
+.ewchip i{opacity:.65;font-style:normal;font-size:11px}
+.ewnote{margin-top:8px;font-size:12px;opacity:.75;line-height:1.5}
 </style>
 
 <div class="wrap">
@@ -276,7 +290,9 @@
       <label for="idInput">编号 Student No.</label>
       <input id="idInput" placeholder="例如：EW-018" autocomplete="off">
       <label for="phoneInput">电话号码 Phone</label>
-      <input id="phoneInput" placeholder="例如：012-3456789" inputmode="tel" autocomplete="off" onkeydown="if(event.key==='Enter')login()">
+      <input id="phoneInput" placeholder="例如：012-3456789" inputmode="tel" autocomplete="off">
+      <label for="codeInput">班级密码 Access Code 🔑</label>
+      <input id="codeInput" placeholder="向老师索取（首次登录需要）" autocomplete="off" onkeydown="if(event.key==='Enter')login()">
       <div style="height:16px"></div>
       <button class="btn big" onclick="login()">🧭 出发探险！</button>
       <div class="roster" id="roster"></div>
@@ -518,6 +534,7 @@ const UNITS = META.map(u=>({...u,words:WORDS[u.id]}));
 
 /* ============ ENGINE ============ */
 const KEY="ew_farm_v3", DAY=86400000, BOX_DAYS=[0,1,2,4,8,16], PASS=70, MASTER_BOX=3;
+const ACCESS_CODE="EW2027";  /* 班级密码：学生首次登录必须输对；每年改一次，旧手机也要重输。 */
 const TEACHER_PW="eduwisdom0609";  /* 老师后台密码，可改成你要的 */
 const SYNC_URL="https://script.google.com/macros/s/AKfycby6Jq9QNfHu64sO8o9zdFDixwlf0otxQ4fQWnriieXdbrQp0RAsldGNHtvponamq_ap/exec"; /* Google 表格后台，只在真实网址(如GitHub Pages)上生效 */
 const QUOTES=["Learning is everywhere, growing begins with me 🌏","学习无处不在 · 成长由我出发 🌱","Every word is an adventure! 🧭","Keep exploring, keep growing! 🌱","小探险家，今天也要加油哦！💪","多练一次，田地就更漂亮！🎨","You can do it! 你一定行！⭐","One word a day keeps you smart! 🦉"];
@@ -567,7 +584,12 @@ function renderRoster(){ const names=Object.keys(DB.students); const r=document.
   r.innerHTML= names.length? '<div style="width:100%;font-size:.74rem;color:var(--muted);font-weight:700;margin-top:6px">或选择已有账号：</div>'+names.map(n=>`<button onclick="loginAs('${encodeURIComponent(n)}')">👤 ${esc(n)}</button>`).join(''):''; }
 function loginAs(e){ const n=decodeURIComponent(e); document.getElementById('nameInput').value=n;
   const s=DB.students[n]; if(s){ document.getElementById('idInput').value=s.sid||''; document.getElementById('phoneInput').value=s.phone||''; } login(); }
-function login(){ const n=document.getElementById('nameInput').value.trim(); if(!n)return;
+function login(){ const n=document.getElementById('nameInput').value.trim(); if(!n){alert("请输入名字 Name");return;}
+  if(localStorage.getItem('ew_unlock')!==ACCESS_CODE){
+    const code=(document.getElementById('codeInput').value||'').trim().toUpperCase();
+    if(code!==ACCESS_CODE){ alert("🔑 班级密码不对，请向老师索取\nWrong access code — ask your teacher."); return; }
+    localStorage.setItem('ew_unlock',ACCESS_CODE);
+  }
   if(!DB.students[n])DB.students[n]=blank(); const s=DB.students[n];
   const sid=document.getElementById('idInput').value.trim(); const ph=document.getElementById('phoneInput').value.trim();
   if(sid) s.sid=sid; if(ph) s.phone=ph;
@@ -770,6 +792,92 @@ function tone(ok){ try{ AC=AC||new (window.AudioContext||window.webkitAudioConte
   o.start();o.stop(AC.currentTime+.2);}catch(e){} }
 
 /* ============ TEACHER ============ */
+
+/* ===== 弱点统计（云端全班）— EduWisdom 2026-12 新增 ===== */
+function ewParse(label){
+  var seg=String(label||'').split('·').map(function(s){return s.trim();});
+  if(seg.length>=3) return {unit:seg.slice(1,-1).join('·'), dif:seg[seg.length-1]};
+  if(seg.length===2) return {unit:seg[1], dif:''};
+  return {unit:seg[0]||'?', dif:''};
+}
+function ewHasCh(){ try{ return typeof CHAPTERS!=='undefined' && CHAPTERS.length>0; }catch(e){ return false; } }
+function ewChMap(){
+  var m={}; try{ UNITS.forEach(function(u){ if(u&&u.title&&u.ch) m[u.title]=u.ch; }); }catch(e){}
+  return m;
+}
+function ewBar(pct){
+  var c = pct>=80?'#2f9e52' : pct>=60?'#d79a1e' : '#c0392b';
+  return '<span class="ewbar"><i style="width:'+Math.max(2,Math.round(pct))+'%;background:'+c+'"></i></span>';
+}
+function ewRow(name,c,t,n,p,extra){
+  return '<tr><td>'+name+(extra||'')+'</td><td style="white-space:nowrap">'+c+'/'+t+'</td>'+
+         '<td style="min-width:110px">'+ewBar(p)+' <b>'+p+'%</b></td><td>'+n+' 轮</td></tr>';
+}
+function ewStats(data){
+  var hasCh=ewHasCh(), chm=hasCh?ewChMap():{};
+  var CH={}, UN={}, ST={}, DF={}, tc=0, tt=0;
+  data.forEach(function(r){
+    var c=Number(r[5])||0, t=Number(r[6])||0; if(!t) return;
+    var p=ewParse(r[4]); var ch=chm[p.unit]||0; var nm=String(r[1]||'?').trim();
+    tc+=c; tt+=t;
+    if(!CH[ch]) CH[ch]=[0,0,0]; CH[ch][0]+=c; CH[ch][1]+=t; CH[ch][2]++;
+    if(!UN[p.unit]) UN[p.unit]=[0,0,0,ch]; UN[p.unit][0]+=c; UN[p.unit][1]+=t; UN[p.unit][2]++;
+    if(!ST[nm]) ST[nm]=[0,0,0]; ST[nm][0]+=c; ST[nm][1]+=t; ST[nm][2]++;
+    if(p.dif){ if(!DF[p.dif]) DF[p.dif]=[0,0]; DF[p.dif][0]+=c; DF[p.dif][1]+=t; }
+  });
+  var pc=function(a,b){ return b? Math.round(100*a/b) : 0; };
+  var thin=function(n){ return n<2 ? ' <span class="ewthin">样本少</span>' : ''; };
+
+  /* 第一张卡：有章节的 App 看章节；没有章节的看全部单元 */
+  var card1;
+  if(hasCh){
+    var chRows=[];
+    CHAPTERS.forEach(function(c){
+      var v=CH[c.ch]; if(!v){ chRows.push([c,0,0,0,-1]); return; }
+      chRows.push([c,v[0],v[1],v[2],pc(v[0],v[1])]);
+    });
+    chRows.sort(function(a,b){ if(a[4]<0) return 1; if(b[4]<0) return -1; return a[4]-b[4]; });
+    card1='<div class="ewcard"><div class="ewh">📘 章节弱点（弱 → 强）</div><table class="t-table ewt"><tbody>'+
+      chRows.map(function(x){ var c=x[0];
+        if(x[4]<0) return '<tr class="ewdim"><td>'+(c.e||'')+' Bab '+c.ch+' '+esc(c.zh)+'</td><td colspan="3" class="empty" style="padding:4px">还没人做</td></tr>';
+        return ewRow((c.e||'')+' <b>Bab '+c.ch+'</b> '+esc(c.zh),x[1],x[2],x[3],x[4]); }).join('')+
+      '</tbody></table></div>';
+  } else {
+    var all=Object.keys(UN).map(function(k){ return [k,UN[k][0],UN[k][1],UN[k][2],pc(UN[k][0],UN[k][1])]; })
+              .sort(function(a,b){ return a[4]-b[4]; });
+    card1='<div class="ewcard"><div class="ewh">📘 单元表现（弱 → 强）</div><table class="t-table ewt"><tbody>'+
+      (all.length? all.map(function(x){ return ewRow(esc(x[0]),x[1],x[2],x[3],x[4],thin(x[3])); }).join('')
+                 : '<tr><td class="empty">暂无</td></tr>')+'</tbody></table></div>';
+  }
+
+  /* 单元弱点（低于 75%）——只在有章节时另列 */
+  var card2='';
+  if(hasCh){
+    var un=Object.keys(UN).map(function(k){ return [k,UN[k][0],UN[k][1],UN[k][2],pc(UN[k][0],UN[k][1]),UN[k][3]]; })
+              .filter(function(x){ return x[4]<75; }).sort(function(a,b){ return a[4]-b[4]; }).slice(0,12);
+    card2='<div class="ewcard"><div class="ewh">⚠️ 单元弱点 · 低于 75%</div><table class="t-table ewt"><tbody>'+
+      (un.length? un.map(function(x){ return ewRow((x[5]?'<b>B'+x[5]+'</b> ':'')+esc(x[0]),x[1],x[2],x[3],x[4],thin(x[3])); }).join('')
+                : '<tr><td colspan="4" class="empty">没有低于 75% 的单元 ✨</td></tr>')+'</tbody></table></div>';
+  }
+
+  var st=Object.keys(ST).map(function(k){ return [k,ST[k][0],ST[k][1],ST[k][2],pc(ST[k][0],ST[k][1])]; })
+           .sort(function(a,b){ return a[4]-b[4]; });
+  var card3='<div class="ewcard"><div class="ewh">👦 学生（低 → 高）</div><table class="t-table ewt"><tbody>'+
+      st.map(function(x){ return ewRow('<b>'+esc(x[0])+'</b>',x[1],x[2],x[3],x[4]); }).join('')+'</tbody></table></div>';
+
+  var df=Object.keys(DF).map(function(k){ return [k,DF[k][0],DF[k][1],pc(DF[k][0],DF[k][1])]; })
+           .sort(function(a,b){ return b[2]-a[2]; });
+  var card4=df.length? '<div class="ewcard"><div class="ewh">🎯 难度表现</div><div style="padding:6px 2px">'+
+      df.map(function(x){ return '<span class="ewchip">'+esc(x[0])+' <b>'+x[3]+'%</b> <i>'+x[1]+'/'+x[2]+'</i></span>'; }).join('')+
+      '</div><div class="ewnote">⚠️ 标「样本少」的单元只做过 1 轮，参考价值有限；让学生多做几轮再下结论。</div></div>'
+    : '<div class="ewcard"><div class="ewh">ℹ️ 怎么看</div><div class="ewnote">绿 ≥80%、黄 60–79%、红 &lt;60%。标「样本少」的只做过 1 轮，参考价值有限。</div></div>';
+
+  return '<div class="ewstats"><div class="section-label">📊 弱点统计（云端全班）'+
+    '<span class="tag">'+data.length+' 轮 · '+st.length+' 人 · 总正确率 '+pc(tc,tt)+'%</span></div>'+
+    '<div class="ewgrid">'+card1+(card2||card3)+'</div>'+
+    '<div class="ewgrid">'+(card2?card3:'')+card4+'</div></div>';
+}
+
 function renderCloud(rows){
   const box=document.getElementById('cloudBox'); if(!box) return;
   if(!rows){ box.innerHTML='<div class="note">☁️ 云端还没连上。部署到真实网址(GitHub Pages)后，这里会显示全班成绩。<br>若已部署仍空白，检查 Apps Script 部署权限是否为「任何人 Anyone」。</div>'; return; }
@@ -782,7 +890,7 @@ function renderCloud(rows){
     let tm=''; if(r[0]){ const t=new Date(r[0]); if(!isNaN(t)) tm=(t.getMonth()+1)+'/'+t.getDate()+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'); }
     return `<tr><td><b>${esc(r[1])}</b></td><td>${esc(String(r[2]||''))}</td><td>${esc(String(r[3]||''))}</td><td>${esc(String(r[4]||''))}</td><td><b>${esc(String(r[5]))}/${esc(String(r[6]))}</b></td><td><span class="grade ${g}">${pct}% ${gl}</span></td><td>${tm}</td></tr>`;
   }).join('');
-  box.innerHTML=`<div class="section-label">☁️ 云端全班成绩（跨设备）<span class="tag">${data.length} 条 · ${students} 人</span></div>
+  box.innerHTML=ewStats(data)+`<div class="section-label">☁️ 云端全班成绩（跨设备）<span class="tag">${data.length} 条 · ${students} 人</span></div>
     <div class="scroll"><table class="t-table"><thead><tr><th>学生</th><th>编号</th><th>电话</th><th>单元</th><th>成绩</th><th>正确率</th><th>时间</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function renderTeacher(){
